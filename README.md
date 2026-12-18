@@ -18,7 +18,6 @@ Proyek ini dibuat oleh:
 
 - **Judul:** INDUSTRIALO
 - **Genre:** Strategy / Production Optimization Deckbuilder
-- **Platform:** Web (berjalan secara lokal melalui browser)
 - **Arsitektur:** Express.js + EJS Templates + SQLite (Sequelize)
 - **Komponen Utama:**
   - **Main Menu (`/`):** Gerbang utama menuju arena permainan, Compendium, dan Run History.
