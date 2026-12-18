@@ -5,7 +5,7 @@
 
 Proyek ini dibuat oleh:
 - **Panji Jalu Hengkara** (051)
-- **Daffi Insani** (055)
+- **Daffi Insani Rasya Affaren** (055)
 - **Ganendra Samudera Putra Purwanto** (049)
 
 ---
