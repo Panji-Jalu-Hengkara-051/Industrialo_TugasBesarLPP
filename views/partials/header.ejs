@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title><%= title || 'INDUSTRIALO' %></title>
+  <style>
+    /* =====================================================================
+       SECTION 1: GLOBAL THEME VARIABLES & BASE LAYOUT
+       ===================================================================== */
+    :root { --bg: #11161d; --felt: #1a3a31; --panel: #1d2430; --border: #38465c; --text: #f8fafc; --muted: #94a3b8; --gold: #facc15; --profit: #29b6f6; --mult: #ff4757; --green: #22c55e; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--text); }
+    header.top-bar { background: #0f172a; border-bottom: 1px solid var(--border); padding: 14px 20px; display: flex; align-items: center; }
+    .brand-title { margin: 0; font-size: 1.15rem; font-weight: 900; letter-spacing: 0.12em; color: var(--gold); }
+    nav a { color: var(--muted); text-decoration: none; font-weight: 700; }
+    nav a.active { color: var(--gold); }
+    .container { max-width: 1180px; margin: 20px auto; padding: 0 16px; }
+    .card-panel { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+    button { background: #334155; color: #fff; border: 1px solid #64748b; border-radius: 8px; padding: 8px 14px; font-weight: 700; cursor: pointer; }
+    button:hover:not(:disabled) { background: #475569; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-gold { background: var(--gold); color: #0f172a; border-color: #fef08a; }
+    .btn-play { background: #e11d48; border-color: #fda4af; }
+    .btn-green { background: #16a34a; border-color: #86efac; }
+    input, select, textarea { width: 100%; padding: 8px; border-radius: 6px; border: 1px solid var(--border); background: #0f172a; color: #fff; margin-bottom: 10px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border-bottom: 1px solid var(--border); padding: 8px; text-align: left; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <header class="top-bar"><div class="brand-title">INDUSTRIALO</div></header>
+  <div class="container">

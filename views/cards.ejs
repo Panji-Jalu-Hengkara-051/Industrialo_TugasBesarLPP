@@ -1,0 +1,42 @@
+<%- include('partials/header') %>
+<div class="card-panel">
+  <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
+    <div>
+      <h2 style="margin:0 0 4px;">Compendium (<%= cards.length %>)</h2>
+      <p style="margin:0; color:var(--muted);">Static read-only reference for seeded cards, costs, and modifiers.</p>
+    </div>
+    <a href="/"><button type="button">← Back to Menu</button></a>
+  </div>
+</div>
+
+<div class="card-panel">
+  <table>
+    <thead>
+      <tr>
+        <th>Code</th>
+        <th>Category</th>
+        <th>Name</th>
+        <th>Ability / Description</th>
+        <th>Price</th>
+        <th>+Profit</th>
+        <th>+Mult</th>
+        <th>xMult</th>
+      </tr>
+    </thead>
+    <tbody>
+      <% cards.forEach((c) => { %>
+        <tr>
+          <td><code><%= c.code %></code></td>
+          <td><%= c.CardCategory ? c.CardCategory.name : '' %></td>
+          <td><strong><%= c.name %></strong></td>
+          <td><%= c.description %></td>
+          <td><%= c.price ?? 0 %></td>
+          <td><%= c.profitAdd ?? 0 %></td>
+          <td><%= c.multAdd ?? 0 %></td>
+          <td><%= c.xMult ?? 1 %></td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table>
+</div>
+<%- include('partials/footer') %>

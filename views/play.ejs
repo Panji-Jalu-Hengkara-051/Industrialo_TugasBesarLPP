@@ -1,0 +1,925 @@
+<%- include('partials/header') %>
+<style>
+  /* =====================================================================
+     SECTION 1: GAME BOARD & CARD STYLING
+     Controls the felt arena, HUD, material cards, SOP enhancement colors,
+     debuffed styling, Technique pulse animation, live log, and shop grids.
+     ===================================================================== */
+  .arena { background: var(--felt); border: 2px solid #2f5e50; border-radius: 14px; padding: 16px; position: relative; }
+  .hud { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .boss-banner { background: #7f1d1d; border: 1px solid #f87171; border-radius: 8px; padding: 6px 12px; font-size: 0.85rem; margin-bottom: 10px; display: none; }
+  .hand-area { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 16px 0; min-height: 140px; }
+  .mat-card { width: 98px; height: 138px; background: #f8fafc; color: #0f172a; border-radius: 10px; border: 2px solid #cbd5e1; padding: 8px; display: flex; flex-direction: column; justify-content: space-between; cursor: pointer; font-weight: 800; transition: transform 0.12s; }
+  .mat-card.selected { transform: translateY(-14px); border-color: var(--gold); box-shadow: 0 10px 18px rgba(250,204,21,0.4); }
+  .mat-card.debuffed { opacity: 0.55; border-color: #ef4444; background: #fee2e2; }
+  .mat-card.enh-REINFORCED { background: #fef3c7; border-color: #f59e0b; }
+  .mat-card.enh-MACHINED { background: #e0f2fe; border-color: #0284c7; }
+  .mat-card.enh-STEEL { background: #e2e8f0; border-color: #475569; }
+  .mat-card.enh-WILD { background: linear-gradient(135deg, #fde68a, #bae6fd, #fecdd3); border-color: #a855f7; }
+  .mat-card.enh-GOLD { background: #fef08a; border-color: #ca8a04; }
+  .enh-badge { font-size: 0.62rem; text-align: center; padding: 2px 4px; border-radius: 4px; background: #0f172a; color: #facc15; font-weight: 800; }
+  .math-bar { background: rgba(15,23,42,0.85); padding: 12px; border-radius: 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+  .pill-chips { background: #29b6f6; color: #061826; padding: 4px 10px; border-radius: 6px; font-weight: 900; border: 1px solid #7dd3fc; box-shadow: 0 0 0 1px rgba(41,182,246,0.25); }
+  .pill-mult { background: var(--mult); color: #fff; padding: 4px 10px; border-radius: 6px; font-weight: 900; }
+  .tech-rack { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; min-height: 38px; align-items: center; }
+  .tech-chip { background: #1e293b; border: 1px solid var(--gold); border-radius: 8px; padding: 6px 10px; font-size: 0.78rem; transition: transform 0.2s, box-shadow 0.2s; }
+  @keyframes techPulse {
+    0% { transform: translateY(0) scale(1); box-shadow: 0 0 0 rgba(250,204,21,0); }
+    40% { transform: translateY(-10px) scale(1.08); box-shadow: 0 8px 18px rgba(250,204,21,0.55); border-color: #fef08a; }
+    100% { transform: translateY(0) scale(1); box-shadow: 0 0 0 rgba(250,204,21,0); }
+  }
+  .tech-chip.tech-firing { animation: techPulse 0.42s ease; }
+  .tech-inspector { background: #0f172a; border: 1px solid #38465c; border-radius: 8px; padding: 8px 12px; margin-bottom: 10px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .tech-inspector select { width: auto; min-width: 240px; margin-bottom: 0; }
+  .sop-chip { background: #1e293b; border: 1px solid #60a5fa; border-radius: 8px; padding: 6px 10px; font-size: 0.78rem; display: flex; align-items: center; gap: 8px; }
+  .live-log { background: rgba(15,23,42,0.92); border: 1px solid #475569; border-radius: 10px; padding: 10px 14px; margin-top: 10px; font-size: 0.84rem; display: none; }
+  .live-log-steps { max-height: 120px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+  .live-step { padding: 3px 6px; border-radius: 4px; background: #1e293b; }
+  .overlay { background: rgba(15,23,42,0.96); border: 2px solid var(--gold); border-radius: 14px; padding: 20px; margin-top: 16px; display: none; }
+  .shop-section { margin-top: 16px; }
+  .shop-section h3 { margin: 0 0 8px; font-size: 0.95rem; color: #93c5fd; border-bottom: 1px solid #334155; padding-bottom: 4px; }
+  .shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+  .shop-item { background: #1e293b; border: 1px solid var(--border); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; }
+  .sop-tag { display: inline-block; background: #423315; color: #facc15; padding: 2px 8px; border-radius: 6px; font-size: 0.7rem; font-weight: 800; }
+  .status-msg { font-size: 0.85rem; color: #93c5fd; min-height: 20px; text-align: center; margin-top: 8px; }
+
+  .tech-chip { display: inline-flex; align-items: center; gap: 6px; cursor: grab; user-select: none; }
+  .tech-chip.dragging, .mat-card.dragging { opacity: 0.45; }
+  .tech-chip.drag-over, .mat-card.drag-over { outline: 2px dashed var(--gold); outline-offset: 2px; }
+  .reorder-btns { display: inline-flex; gap: 2px; margin-left: 4px; }
+  .reorder-btn { background: rgba(15,23,42,0.85); color: #e2e8f0; border: 1px solid #475569; border-radius: 4px; padding: 1px 5px; font-size: 0.68rem; line-height: 1.2; cursor: pointer; }
+  .reorder-btn:hover:not(:disabled) { background: #334155; color: var(--gold); }
+  .reorder-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .mat-card { cursor: grab; }
+  .mat-card .reorder-btns { justify-content: center; margin-left: 0; margin-top: 2px; }
+</style>
+
+<!-- SECTION 2: SHIFT FLOOR HTML LAYOUT (HUD, Racks, Preview, Live Log, Hand, Shop, Game Over) -->
+<div class="arena">
+  <div class="hud">
+    <div>
+      <strong style="color:var(--gold);">Round <span id="roundLabel">1</span></strong> •
+      Score: <strong id="scoreLabel">0</strong> / <span id="quotaLabel">300</span> •
+      Hands: <strong id="handsLabel">4</strong> •
+      Discards: <strong id="discardsLabel">3</strong> •
+      Budget: <strong style="color:#86efac;">$<span id="budgetLabel">4</span></strong>
+    </div>
+    <div style="display:flex; gap:8px;">
+      <button type="button" id="btnSortGrade">Sort: Grade</button>
+      <button type="button" id="btnSortMaterial">Sort: Material</button>
+    </div>
+  </div>
+
+  <div class="boss-banner" id="bossBanner"></div>
+  <div class="tech-rack" id="techRack"></div>
+
+  <div class="tech-inspector">
+    <label for="techSelect" style="font-size:0.8rem; color:var(--gold); font-weight:700;">Inspect Bought Technique:</label>
+    <select id="techSelect"></select>
+    <div id="techAbilityDetail" style="font-size:0.82rem; color:var(--text);"></div>
+  </div>
+
+  <div class="tech-rack" id="sopRack" style="display:none;"></div>
+
+  <div class="math-bar">
+    <div>
+      <div id="handName" style="color:var(--gold); font-weight:800;">Select 1–5 Material Cards</div>
+      <div style="font-size:0.78rem; color:var(--muted);">Initial hand preview (base combo only — excludes SOP enhancements & Technique abilities)</div>
+    </div>
+    <div style="display:flex; gap:8px; align-items:center;">
+      <span class="pill-chips" id="liveChips">0</span> ×
+      <span class="pill-mult" id="liveMult">1</span>
+    </div>
+  </div>
+
+  <div class="live-log" id="liveLog">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <strong style="color:var(--gold);">Live Play Calculation</strong>
+      <div>
+        <span class="pill-chips" id="animChips">0</span> ×
+        <span class="pill-mult" id="animMult">1</span>
+        <span id="animResultLabel" style="margin-left:8px; color:#86efac; font-weight:900;"></span>
+      </div>
+    </div>
+    <div class="live-log-steps" id="liveLogSteps"></div>
+  </div>
+
+  <div id="playSection">
+    <div class="hand-area" id="handArea"></div>
+    <div style="display:flex; gap:10px; justify-content:center;">
+      <button type="button" class="btn-play" id="btnPlayHand">▶ Play Batch</button>
+      <button type="button" id="btnDiscard">🗑 Discard & Redraw</button>
+    </div>
+    <div class="status-msg" id="statusMsg"></div>
+  </div>
+
+  <!-- 10-Slot Procurement Shop Overlay -->
+  <div class="overlay" id="shopOverlay">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; background: rgba(41, 182, 246, 0.10); border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 8px; padding: 6px 10px;">
+      <div>
+        <h2 style="margin:0; color:var(--gold);">Round Cleared — Procurement Shop (10 Slots)</h2>
+        <div id="payoutSummary" style="color:#86efac; font-size:0.9rem; margin-top:4px;"></div>
+      </div>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <button type="button" id="btnReroll">Reroll ($<span id="rerollCostLabel">5</span>)</button>
+        <button type="button" class="btn-green" id="btnNextRound">Next Round ▶</button>
+      </div>
+    </div>
+
+    <div class="shop-section">
+      <h3>Technique Modules (5 Slots — One of a Kind)</h3>
+      <div class="shop-grid" id="shopTechGrid"></div>
+    </div>
+    <div class="shop-section">
+      <h3>SOP Work Orders (2 Slots)</h3>
+      <div class="shop-grid" id="shopSopGrid"></div>
+    </div>
+    <div class="shop-section">
+      <h3>Booster Packs (2 Slots)</h3>
+      <div class="shop-grid" id="shopPackGrid"></div>
+    </div>
+    <div class="shop-section">
+      <h3>Facility Voucher (1 Slot)</h3>
+      <div class="shop-grid" id="shopVoucherGrid"></div>
+    </div>
+  </div>
+
+  <div class="overlay" id="gameOverOverlay" style="border-color:#ef4444; text-align:center;">
+    <h2 style="color:#f87171; margin-top:0;">Shift Quota Missed — Game Over</h2>
+    <p id="gameOverSummary"></p>
+    <button type="button" class="btn-play" id="btnRetry">↺ Start New Run</button> <a href="/"><button type="button" class="btn-gold">Main Menu</button></a>
+  </div>
+</div>
+
+<script>
+  // =========================================================================
+  // SECTION 3: SERVER DATA & STATIC DEFINITIONS
+  // Loads Sequelize catalogs, suits, ranks, SOP metadata, and pack definitions.
+  // =========================================================================
+  const DB_TECHS = <%- JSON.stringify((catalog && catalog.techniques) || []) %>;
+  const DB_SOPS = <%- JSON.stringify((catalog && catalog.sops) || []) %>;
+  const DB_VOUCHERS = <%- JSON.stringify((catalog && catalog.vouchers) || []) %>;
+  const STANDARD_BOSSES = <%- JSON.stringify(typeof standardBosses !== 'undefined' ? standardBosses : []) %>;
+  const FINAL_BOSSES = <%- JSON.stringify(typeof finalBosses !== 'undefined' ? finalBosses : []) %>;
+
+  const PACK_CATALOG = [
+    { code: "PCK-TECH", name: "Technique Pack", description: "Grants 1 random unowned Technique Module (one of a kind).", price: 5, kind: "PACK_TECH" },
+    { code: "PCK-SOP", name: "SOP Utility Pack", description: "Adds 1 random SOP Work Order to your rack.", price: 4, kind: "PACK_SOP" },
+    { code: "PCK-CASH", name: "Grant Bundle", description: "Instant logistics rebate: gain +$6 budget.", price: 3, kind: "PACK_CASH" }
+  ];
+
+  const SUITS = [
+    { id: "WOOD", name: "Timber", icon: "🪵" },
+    { id: "METAL", name: "Alloy", icon: "⚙️" },
+    { id: "POLYMER", name: "Polymer", icon: "🧪" },
+    { id: "CERAMIC", name: "Ceramic", icon: "🧱" }
+  ];
+  const RANKS = [
+    { label: "2", val: 2, profit: 2 }, { label: "3", val: 3, profit: 3 },
+    { label: "4", val: 4, profit: 4 }, { label: "5", val: 5, profit: 5 },
+    { label: "6", val: 6, profit: 6 }, { label: "7", val: 7, profit: 7 },
+    { label: "8", val: 8, profit: 8 }, { label: "9", val: 9, profit: 9 },
+    { label: "10", val: 10, profit: 10 }, { label: "D", val: 11, profit: 10 },
+    { label: "C", val: 12, profit: 10 }, { label: "B", val: 13, profit: 10 },
+    { label: "A", val: 14, profit: 11 }
+  ];
+
+  const SOP_META = {
+    "SOP-01": { type: "Enhancement", maxSelect: 2, enh: "REINFORCED", label: "+4M" },
+    "SOP-02": { type: "Enhancement", maxSelect: 2, enh: "MACHINED", label: "+30C" },
+    "SOP-03": { type: "Enhancement", maxSelect: 1, enh: "STEEL", label: "x1.5M Held" },
+    "SOP-04": { type: "Enhancement", maxSelect: 1, enh: "WILD", label: "Wild Suit" },
+    "SOP-05": { type: "Economy", maxSelect: 1, enh: "GOLD", label: "+$3 Held" },
+    "SOP-06": { type: "Conversion", maxSelect: 3, action: "RECLASS" },
+    "SOP-07": { type: "Upgrade", maxSelect: 2, action: "GRADE_UP" },
+    "SOP-08": { type: "Deck Thin", maxSelect: 2, action: "SCRAP" },
+    "SOP-09": { type: "Duplicate", exactSelect: 2, action: "REPLICATE" },
+    "SOP-10": { type: "Economy", maxSelect: 0, action: "CAPEX" }
+  };
+
+  // =========================================================================
+  // SECTION 4: TECHNIQUE ABILITY HOOKS & HAND COMBO TABLE
+  // Client-side execution hooks for live animated Technique triggers.
+  // =========================================================================
+  const CLIENT_HOOKS = {
+    "TECH-01": { onHand: (st, ctx) => { if (ctx.scoringCards.length) { st.profit += 45; return "+45 Profit"; } return null; } },
+    "TECH-02": { onCard: (c, st, ctx) => { if (!ctx.isDebuffed(c) && ((c.rankVal % 2 === 1 && c.rankVal !== 11 && c.rankVal !== 13) || c.rankVal === 14)) { st.profit += 31; return "+31 Profit"; } return null; } },
+    "TECH-03": { onHand: (st, ctx) => { if (ctx.scoringCards.length && hasFlush(ctx.scoringCards, ctx.scoringCards.length)) { st.profit += 40; return "+40 Profit"; } return null; } },
+    "TECH-04": { onHand: (st, ctx, h) => { if (h && (h.key === "ONE_PAIR" || h.key === "TWO_PAIR")) { st.profit += 60; return "+60 Profit"; } return null; } },
+    "TECH-07": { onHand: (st, ctx) => { if (ctx.scoringCards.length === 4) { st.profit += 75; return "+75 Profit"; } return null; } },
+    "TECH-10": { onCard: (c, st, ctx) => { if (!ctx.isDebuffed(c) && c.rankVal >= 11) { st.profit += 15; return "+15 Profit"; } return null; } },
+    "TECH-13": { onCard: (c, st, ctx) => { if (!ctx.isDebuffed(c) && (c.rankVal <= 10 ? c.rankVal % 2 === 0 : c.rankVal === 12)) { st.mult += 4; return "+4 Mult"; } return null; } },
+    "TECH-21": { onHand: (st, ctx) => { if (ctx.scoringCards.length) { const add = activeTechs.length * 5; st.mult += add; return `+${add} Mult`; } return null; } },
+    "TECH-30": { onHand: (st) => { if (handsLeft === 1) { st.mult = Number((st.mult * 2.6).toFixed(2)); return "x2.6 Mult"; } return null; } },
+    "TECH-36": { onHand: (st, ctx) => { if (ctx.scoringCards.length && hasFlush(ctx.scoringCards, ctx.scoringCards.length)) { st.mult = Number((st.mult * 2.5).toFixed(2)); return "x2.5 Mult"; } return null; } }
+  };
+
+  const HAND_TABLE = {
+    HIGH_CARD:      { key: "HIGH_CARD", name: "Single Unit (High Card)", profit: 5, mult: 1 },
+    ONE_PAIR:       { key: "ONE_PAIR", name: "Matched Pair (One Pair)", profit: 10, mult: 2 },
+    TWO_PAIR:       { key: "TWO_PAIR", name: "Dual Pair (Two Pair)", profit: 20, mult: 2 },
+    THREE_OF_KIND:  { key: "THREE_OF_KIND", name: "Batch Trio (3 of a Kind)", profit: 30, mult: 3 },
+    STRAIGHT:       { key: "STRAIGHT", name: "Flow Sequence (Straight)", profit: 30, mult: 4 },
+    FLUSH:          { key: "FLUSH", name: "Pure Material (Flush)", profit: 35, mult: 4 },
+    FULL_HOUSE:     { key: "FULL_HOUSE", name: "Balanced Mix (Full House)", profit: 40, mult: 4 },
+    FOUR_OF_KIND:   { key: "FOUR_OF_KIND", name: "Quad Spec (4 of a Kind)", profit: 60, mult: 7 },
+    STRAIGHT_FLUSH: { key: "STRAIGHT_FLUSH", name: "Master Line (Straight Flush)", profit: 100, mult: 8 }
+  };
+
+  // =========================================================================
+  // SECTION 5: GAME STATE & ONE-OF-A-KIND TECHNIQUE TRACKING
+  // ownedTechCodes ensures bought/gained Techniques can NEVER appear again.
+  // =========================================================================
+  let round = 1;
+  let quota = 300;
+  let score = 0;
+  let handsLeft = 4;
+  let discardsLeft = 3;
+  let budget = 4;
+  let rerollCost = 5;
+  let activeBoss = null;
+  let phase = "PLAY";
+    if (typeof round !== "undefined" && round === 1) window.__industrialoRunLogged = false;
+  let isAnimating = false;
+  let shopState = { techs: [], sops: [], packs: [], vouchers: [] };
+  let masterDeck = [];
+  let deck = [];
+  let hand = [];
+  let activeTechs = DB_TECHS.slice(0, 1);
+  let ownedTechCodes = new Set(activeTechs.map((t) => t.code));
+  let heldSops = [];
+  let ownedVouchers = [];
+  let statusMessage = "";
+
+  // =========================================================================
+  // SECTION 6: HAND EVALUATION & SORTING UTILITIES
+  // Detects combos strictly returning ONLY scoringCards (no extra kickers).
+  // =========================================================================
+  function getQuota(r) {
+    const anteBases = [300, 800, 2000, 5000, 11000, 20000, 35000];
+    const anteIdx = Math.min(anteBases.length - 1, Math.floor((r - 1) / 3));
+    const blindStep = (r - 1) % 3;
+    const mult = blindStep === 0 ? 1 : blindStep === 1 ? 1.5 : 2;
+    return Math.round(anteBases[anteIdx] * mult);
+  }
+
+  function hasFlush(cards, req) {
+    if (cards.length < req) return false;
+    return SUITS.some((s) => cards.filter((c) => c.suit.id === s.id || c.enhancement === "WILD").length >= req);
+  }
+
+  function hasStraight(cards, req = 5) {
+    if (cards.length < req) return false;
+    const vals = [...new Set(cards.map((c) => Number(c.rankVal)))].sort((a, b) => a - b);
+    if (vals.includes(14)) vals.unshift(1);
+    let run = 1;
+    for (let i = 1; i < vals.length; i++) {
+      if (vals[i] === vals[i - 1] + 1) { run++; if (run >= req) return true; }
+      else run = 1;
+    }
+    return false;
+  }
+
+  function evaluateHand(cards) {
+    if (!cards.length) return { ...HAND_TABLE.HIGH_CARD, scoringCards: [] };
+
+    const groups = {};
+    cards.forEach((c) => {
+      if (!groups[c.rankVal]) groups[c.rankVal] = [];
+      groups[c.rankVal].push(c);
+    });
+    const sortedGroups = Object.values(groups).sort((a, b) => b.length - a.length || b[0].rankVal - a[0].rankVal);
+    const freq = sortedGroups.map((g) => g.length);
+    const fl = hasFlush(cards, 5);
+    const st = hasStraight(cards, 5);
+
+    if (fl && st) return { ...HAND_TABLE.STRAIGHT_FLUSH, scoringCards: [...cards] };
+    if (freq[0] === 4) return { ...HAND_TABLE.FOUR_OF_KIND, scoringCards: [...sortedGroups[0]] };
+    if (freq[0] === 3 && freq[1] === 2) return { ...HAND_TABLE.FULL_HOUSE, scoringCards: [...sortedGroups[0], ...sortedGroups[1]] };
+    if (fl) return { ...HAND_TABLE.FLUSH, scoringCards: [...cards] };
+    if (st) return { ...HAND_TABLE.STRAIGHT, scoringCards: [...cards] };
+    if (freq[0] === 3) return { ...HAND_TABLE.THREE_OF_KIND, scoringCards: [...sortedGroups[0]] };
+    if (freq[0] === 2 && freq[1] === 2) return { ...HAND_TABLE.TWO_PAIR, scoringCards: [...sortedGroups[0], ...sortedGroups[1]] };
+    if (freq[0] === 2) return { ...HAND_TABLE.ONE_PAIR, scoringCards: [...sortedGroups[0]] };
+
+    const highest = [...cards].sort((a, b) => b.rankVal - a.rankVal)[0];
+    return { ...HAND_TABLE.HIGH_CARD, scoringCards: [highest] };
+  }
+
+  function sortByGradeDesc(h) {
+    return [...h].sort((a, b) => b.rankVal - a.rankVal || a.suit.name.localeCompare(b.suit.name));
+  }
+  function sortByMaterial(h) {
+    return [...h].sort((a, b) => a.suit.name.localeCompare(b.suit.name) || b.rankVal - a.rankVal);
+  }
+
+  // =========================================================================
+  // SECTION 7: DECK, DEBUFF & ROUND LIFECYCLE
+  // Builds the 52-card master deck, applies Boss Blind debuffs, draws cards.
+  // =========================================================================
+  function isDebuffed(c) {
+    if (!activeBoss || !activeBoss.mechanic?.debuffSuit) return false;
+    return c.enhancement === "WILD" || c.suit.id === activeBoss.mechanic.debuffSuit;
+  }
+
+  function createMasterDeck() {
+    masterDeck = [];
+    for (const s of SUITS) {
+      for (const r of RANKS) {
+        masterDeck.push({
+          uid: `${s.id}-${r.label}-${Math.random().toString(36).slice(2,7)}`,
+          suit: s,
+          rankLabel: r.label,
+          rankVal: r.val,
+          rankChips: r.profit,
+          enhancement: null,
+          selected: false
+        });
+      }
+    }
+  }
+
+  function prepareRoundDeck() {
+    deck = masterDeck.map((c) => ({ ...c, selected: false })).sort(() => Math.random() - 0.5);
+  }
+
+  function drawTo(n = 8) {
+    const cap = ownedVouchers.includes("VOU-1") ? n + 1 : n;
+    while (hand.length < cap && deck.length) hand.push(deck.pop());
+    hand = sortByGradeDesc(hand);
+  }
+
+  function pickBossForRound(r) {
+    if (r % 3 !== 0) return null;
+    if (r >= 9 && FINAL_BOSSES.length) return FINAL_BOSSES[Math.floor(Math.random() * FINAL_BOSSES.length)];
+    return STANDARD_BOSSES[Math.floor(Math.random() * STANDARD_BOSSES.length)];
+  }
+
+  // =========================================================================
+  // SECTION 8: TWO-STAGE SCORING ENGINE (PREVIEW VS. LIVE PLAY LOG)
+  // Preview shows base combo only; Play builds step-by-step live events.
+  // =========================================================================
+  function computeBasePreview(sel) {
+    const h = evaluateHand(sel);
+    return {
+      h,
+      scoringCards: h.scoringCards,
+      profit: sel.length ? h.profit : 0,
+      mult: sel.length ? h.mult : 1
+    };
+  }
+
+  function buildLiveScoreSteps(sel) {
+    const h = evaluateHand(sel);
+    const scoringCards = h.scoringCards;
+    const st = { profit: h.profit, mult: h.mult };
+    const ctx = { playedCards: sel, scoringCards, isDebuffed };
+    const steps = [{ label: `Base ${h.name}`, profit: st.profit, mult: st.mult, techIdx: -1 }];
+
+    scoringCards.forEach((c) => {
+      if (isDebuffed(c)) {
+        steps.push({ label: `${c.rankLabel}${c.suit.icon} DEBUFFED (0 Profit, skipped)`, profit: st.profit, mult: st.mult, techIdx: -1 });
+        return;
+      }
+      st.profit += c.rankChips;
+      steps.push({ label: `${c.rankLabel}${c.suit.icon} +${c.rankChips} Profit`, profit: st.profit, mult: st.mult, techIdx: -1 });
+
+      if (c.enhancement === "MACHINED") {
+        st.profit += 30;
+        steps.push({ label: `SOP Machined (${c.rankLabel}${c.suit.icon}): +30 Profit`, profit: st.profit, mult: st.mult, techIdx: -1 });
+      }
+      if (c.enhancement === "REINFORCED") {
+        st.mult += 4;
+        steps.push({ label: `SOP Reinforced (${c.rankLabel}${c.suit.icon}): +4 Mult`, profit: st.profit, mult: st.mult, techIdx: -1 });
+      }
+
+      activeTechs.forEach((t, tIdx) => {
+        if (CLIENT_HOOKS[t.code]?.onCard) {
+          const msg = CLIENT_HOOKS[t.code].onCard(c, st, ctx);
+          if (msg) steps.push({ label: `${t.code} ${t.name} (${c.rankLabel}${c.suit.icon}): ${msg}`, profit: st.profit, mult: st.mult, techIdx: tIdx });
+        }
+      });
+    });
+
+    hand.forEach((c) => {
+      if (!c.selected && c.enhancement === "STEEL" && !isDebuffed(c)) {
+        st.mult = Number((st.mult * 1.5).toFixed(2));
+        steps.push({ label: `SOP Steel-Plated held (${c.rankLabel}${c.suit.icon}): x1.5 Mult`, profit: st.profit, mult: st.mult, techIdx: -1 });
+      }
+    });
+
+    activeTechs.forEach((t, tIdx) => {
+      const hk = CLIENT_HOOKS[t.code];
+      if (hk?.onHand) {
+        const msg = hk.onHand(st, ctx, h);
+        if (msg) steps.push({ label: `${t.code} ${t.name}: ${msg}`, profit: st.profit, mult: st.mult, techIdx: tIdx });
+      } else if (!hk) {
+        const parts = [];
+        if (Number(t.profitAdd || 0)) { st.profit += Number(t.profitAdd); parts.push(`+${t.profitAdd}C`); }
+        if (Number(t.multAdd || 0)) { st.mult += Number(t.multAdd); parts.push(`+${t.multAdd}M`); }
+        if (Number(t.xMult || 1) !== 1) { st.mult = Number((st.mult * Number(t.xMult)).toFixed(2)); parts.push(`x${t.xMult}M`); }
+        if (parts.length) steps.push({ label: `${t.code} ${t.name}: ${parts.join(" ")}`, profit: st.profit, mult: st.mult, techIdx: tIdx });
+      }
+    });
+
+    if (activeBoss?.mechanic?.handMultPenalty) {
+      st.mult = Number((st.mult * activeBoss.mechanic.handMultPenalty).toFixed(2));
+      steps.push({ label: `Boss ${activeBoss.name}: x${activeBoss.mechanic.handMultPenalty} Mult`, profit: st.profit, mult: st.mult, techIdx: -1 });
+    }
+
+    const total = Math.round(st.profit * st.mult);
+    return { steps, total, finalChips: Math.round(st.profit), finalMult: Number(st.mult.toFixed(2)) };
+  }
+
+  function pulseTechCard(idx) {
+    const el = document.querySelector(`[data-tech-idx="${idx}"]`);
+    if (!el) return;
+    el.classList.remove("tech-firing");
+    void el.offsetWidth;
+    el.classList.add("tech-firing");
+  }
+
+  // =========================================================================
+  // SECTION 9: SOP CONSUMABLE CARD EXECUTION
+  // Applies Enhancements, Conversions, Grade Upgrade (max A), Scrap, Copy, CapEx.
+  // =========================================================================
+  function applySopCard(sopIdx) {
+    if (isAnimating) return;
+    const sop = heldSops[sopIdx];
+    const meta = SOP_META[sop.code] || {};
+    const sel = hand.filter((c) => c.selected);
+
+    if (meta.exactSelect && sel.length !== meta.exactSelect) {
+      statusMessage = `${sop.name}: Select exactly ${meta.exactSelect} cards.`;
+      render();
+      return;
+    }
+    if (meta.maxSelect > 0 && (sel.length < 1 || sel.length > meta.maxSelect)) {
+      statusMessage = `${sop.name}: Select 1 to ${meta.maxSelect} card(s).`;
+      render();
+      return;
+    }
+
+    if (meta.enh) {
+      sel.forEach((c) => {
+        c.enhancement = meta.enh;
+        const m = masterDeck.find((x) => x.uid === c.uid);
+        if (m) m.enhancement = meta.enh;
+        c.selected = false;
+      });
+      statusMessage = `Applied ${sop.name} to ${sel.length} card(s)!`;
+    } else if (meta.action === "RECLASS") {
+      const targetSuit = SUITS[Math.floor(Math.random() * SUITS.length)];
+      sel.forEach((c) => {
+        c.suit = targetSuit;
+        const m = masterDeck.find((x) => x.uid === c.uid);
+        if (m) m.suit = targetSuit;
+        c.selected = false;
+      });
+      statusMessage = `Converted ${sel.length} card(s) to ${targetSuit.name}!`;
+    } else if (meta.action === "GRADE_UP") {
+      let upgraded = 0;
+      sel.forEach((c) => {
+        const idx = RANKS.findIndex((r) => r.val === c.rankVal);
+        if (idx >= RANKS.length - 1) { c.selected = false; return; }
+        const next = RANKS[idx + 1];
+        c.rankLabel = next.label; c.rankVal = next.val; c.rankChips = next.profit;
+        const m = masterDeck.find((x) => x.uid === c.uid);
+        if (m) { m.rankLabel = next.label; m.rankVal = next.val; m.rankChips = next.profit; }
+        c.selected = false;
+        upgraded++;
+      });
+      statusMessage = upgraded ? `Upgraded ${upgraded} card(s) (max rank A).` : "Selected card(s) are already at max rank A.";
+    } else if (meta.action === "SCRAP") {
+      const ids = new Set(sel.map((c) => c.uid));
+      masterDeck = masterDeck.filter((c) => !ids.has(c.uid));
+      hand = hand.filter((c) => !ids.has(c.uid));
+      drawTo(8);
+      statusMessage = `Destroyed ${sel.length} card(s) from your deck.`;
+    } else if (meta.action === "REPLICATE") {
+      const [left, right] = sel;
+      left.suit = right.suit;
+      left.rankLabel = right.rankLabel;
+      left.rankVal = right.rankVal;
+      left.rankChips = right.rankChips;
+      left.enhancement = right.enhancement;
+      const m = masterDeck.find((x) => x.uid === left.uid);
+      if (m) { m.suit = right.suit; m.rankLabel = right.rankLabel; m.rankVal = right.rankVal; m.rankChips = right.rankChips; m.enhancement = right.enhancement; }
+      left.selected = false; right.selected = false;
+      statusMessage = `Replicated right card onto left card!`;
+    } else if (meta.action === "CAPEX") {
+      const bonus = Math.min(20, budget);
+      budget += bonus;
+      statusMessage = `CapEx Audit added +$${bonus} to your budget!`;
+    }
+
+    heldSops.splice(sopIdx, 1);
+    render();
+  }
+
+  // =========================================================================
+  // SECTION 10: 10-SLOT PROCUREMENT SHOP (ONE-OF-A-KIND TECHNIQUES)
+  // Excludes any code in ownedTechCodes so Techniques cannot be gained twice.
+  // =========================================================================
+  function rollShopOffers() {
+    const availableTechs = DB_TECHS.filter((t) => !ownedTechCodes.has(t.code));
+    shopState.techs = availableTechs.sort(() => Math.random() - 0.5).slice(0, 5)
+      .map((t) => ({ kind: "TECH", item: t, price: Number(t.price || 5), bought: false }));
+    shopState.sops = [...DB_SOPS].sort(() => Math.random() - 0.5).slice(0, 2)
+      .map((s) => ({ kind: "SOP", item: s, price: Number(s.price || 3), bought: false }));
+    shopState.packs = [...PACK_CATALOG].sort(() => Math.random() - 0.5).slice(0, 2)
+      .map((p) => ({ kind: "PACK", item: p, price: Number(p.price || 4), bought: false }));
+    const availVouchers = DB_VOUCHERS.filter((v) => !ownedVouchers.includes(v.code));
+    shopState.vouchers = availVouchers.sort(() => Math.random() - 0.5).slice(0, 1)
+      .map((v) => ({ kind: "VOUCHER", item: v, price: Number(v.price || 6), bought: false }));
+  }
+
+  function openShop() {
+    phase = "SHOP";
+    const clearBonus = 4;
+    const handsBonus = handsLeft;
+    const interestCap = ownedVouchers.includes("VOU-5") ? 10 : 5;
+    const interest = Math.min(interestCap, Math.floor(budget / 5));
+    const goldCardsHeld = hand.filter((c) => c.enhancement === "GOLD").length;
+    const goldBonus = goldCardsHeld * 3;
+    const earned = clearBonus + handsBonus + interest + goldBonus;
+    budget += earned;
+    rerollCost = ownedVouchers.includes("VOU-4") ? 2 : 5;
+    document.getElementById("payoutSummary").textContent =
+      `Earned +$${earned} (Clear $${clearBonus} + Hands $${handsBonus} + Interest $${interest}${goldBonus ? ` + Export $${goldBonus}` : ""})`;
+    rollShopOffers();
+    render();
+  }
+
+  function startRound(r) {
+    round = r;
+    quota = getQuota(r);
+    score = 0;
+    handsLeft = ownedVouchers.includes("VOU-6") ? 5 : 4;
+    discardsLeft = ownedVouchers.includes("VOU-3") ? 4 : 3;
+    activeBoss = pickBossForRound(r);
+    phase = "PLAY";
+    statusMessage = "";
+    hand = [];
+    document.getElementById("liveLog").style.display = "none";
+    prepareRoundDeck();
+    drawTo(8);
+    render();
+  }
+
+  // =========================================================================
+  // SECTION 11: UI RENDERING (HUD, Dropdown, Hand, Shop Sections)
+  // =========================================================================
+  function renderTechDropdown() {
+    const sel = document.getElementById("techSelect");
+    const detail = document.getElementById("techAbilityDetail");
+    const prev = sel.value;
+    sel.innerHTML = activeTechs.map((t, idx) =>
+      `<option value="${idx}">${t.code} — ${t.name}</option>`
+    ).join("");
+    if (prev && Number(prev) < activeTechs.length) sel.value = prev;
+    const chosen = activeTechs[Number(sel.value) || 0];
+    detail.textContent = chosen ? chosen.description : "No techniques equipped.";
+  }
+
+  function renderShopGrid(gridId, offers, tagLabel) {
+    const grid = document.getElementById(gridId);
+    grid.innerHTML = "";
+    if (!offers.length) {
+      grid.innerHTML = `<div style="color:var(--muted);font-size:0.8rem;">No items left in this section.</div>`;
+      return;
+    }
+    offers.forEach((offer) => {
+      const sopMeta = offer.kind === "SOP" ? (SOP_META[offer.item.code] || {}) : null;
+      const alreadyOwned = offer.kind === "TECH" && ownedTechCodes.has(offer.item.code);
+      const el = document.createElement("div");
+      el.className = "shop-item";
+      el.innerHTML = `
+        <div>
+          <div style="color:var(--gold); font-weight:800; font-size:0.9rem;">${offer.item.name}</div>
+          ${offer.kind === "SOP"
+            ? `<div style="color:#93c5fd; font-size:0.75rem; font-weight:700; margin:2px 0;">Type: ${sopMeta.type || "SOP"}</div>`
+            : `<div style="color:#93c5fd; font-size:0.72rem; font-weight:700;">${offer.item.code}</div>`
+          }
+          <div style="color:var(--muted); font-size:0.8rem; margin-top:4px;">${offer.item.description}</div>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px;">
+          <span class="sop-tag">${tagLabel}</span>
+          <button type="button" class="btn-gold" ${offer.bought || alreadyOwned || budget < offer.price ? "disabled" : ""}>
+            ${offer.bought || alreadyOwned ? "Owned" : "$" + offer.price}
+          </button>
+        </div>
+      `;
+      el.querySelector("button").onclick = () => {
+        if (offer.bought || alreadyOwned || budget < offer.price) return;
+        if (offer.kind === "TECH" && activeTechs.length >= 5) return;
+        budget -= offer.price;
+        offer.bought = true;
+        if (offer.kind === "TECH") {
+          activeTechs.push(offer.item);
+          ownedTechCodes.add(offer.item.code); // Mark strictly one-of-a-kind
+        } else if (offer.kind === "SOP") {
+          heldSops.push(offer.item);
+        } else if (offer.kind === "VOUCHER") {
+          ownedVouchers.push(offer.item.code);
+        } else if (offer.kind === "PACK") {
+          if (offer.item.kind === "PACK_TECH" && activeTechs.length < 5) {
+            const pool = DB_TECHS.filter((t) => !ownedTechCodes.has(t.code));
+            if (pool.length) {
+              const picked = pool[Math.floor(Math.random() * pool.length)];
+              activeTechs.push(picked);
+              ownedTechCodes.add(picked.code); // Mark strictly one-of-a-kind
+            }
+          } else if (offer.item.kind === "PACK_SOP") {
+            heldSops.push(DB_SOPS[Math.floor(Math.random() * DB_SOPS.length)]);
+          } else if (offer.item.kind === "PACK_CASH") {
+            budget += 6;
+          }
+        }
+        render();
+      };
+      grid.appendChild(el);
+    });
+  }
+
+  function render() {
+    document.getElementById("roundLabel").textContent = round;
+    document.getElementById("scoreLabel").textContent = score;
+    document.getElementById("quotaLabel").textContent = quota;
+    document.getElementById("handsLabel").textContent = handsLeft;
+    document.getElementById("discardsLabel").textContent = discardsLeft;
+    document.getElementById("budgetLabel").textContent = budget;
+    document.getElementById("rerollCostLabel").textContent = rerollCost;
+    document.getElementById("statusMsg").textContent = statusMessage;
+
+    const bossBanner = document.getElementById("bossBanner");
+    if (activeBoss) {
+      bossBanner.style.display = "block";
+      bossBanner.textContent = `Boss Blind: ${activeBoss.name} — ${activeBoss.desc}`;
+    } else {
+      bossBanner.style.display = "none";
+    }
+
+    const techRackEl = document.getElementById("techRack");
+    techRackEl.innerHTML = "";
+    activeTechs.forEach((t, idx) => {
+      const chip = document.createElement("div");
+      chip.className = "tech-chip";
+      chip.dataset.techIdx = idx;
+      chip.title = `${t.description} (Drag or use ◀ ▶ to reorder — triggers left to right)`;
+      chip.draggable = !isAnimating;
+      chip.innerHTML = `<span><strong style="color:var(--gold);">${t.code}</strong> ${t.name}</span><span class="reorder-btns"><button type="button" class="reorder-btn" data-dir="-1" ${idx === 0 ? "disabled" : ""} title="Move Left">◀</button><button type="button" class="reorder-btn" data-dir="1" ${idx === activeTechs.length - 1 ? "disabled" : ""} title="Move Right">▶</button></span>`;
+
+      chip.querySelectorAll(".reorder-btn").forEach((btn) => {
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          if (isAnimating) return;
+          const dir = Number(btn.dataset.dir);
+          const target = idx + dir;
+          if (target < 0 || target >= activeTechs.length) return;
+          const [moved] = activeTechs.splice(idx, 1);
+          activeTechs.splice(target, 0, moved);
+          render();
+        };
+      });
+
+      chip.ondragstart = (e) => {
+        if (isAnimating) { e.preventDefault(); return; }
+        e.dataTransfer.setData("text/plain", `tech:${idx}`);
+        chip.classList.add("dragging");
+      };
+      chip.ondragend = () => chip.classList.remove("dragging");
+      chip.ondragover = (e) => { e.preventDefault(); chip.classList.add("drag-over"); };
+      chip.ondragleave = () => chip.classList.remove("drag-over");
+      chip.ondrop = (e) => {
+        e.preventDefault();
+        chip.classList.remove("drag-over");
+        if (isAnimating) return;
+        const data = e.dataTransfer.getData("text/plain") || "";
+        if (!data.startsWith("tech:")) return;
+        const fromIdx = Number(data.slice(5));
+        if (Number.isNaN(fromIdx) || fromIdx === idx) return;
+        const [moved] = activeTechs.splice(fromIdx, 1);
+        activeTechs.splice(idx, 0, moved);
+        render();
+      };
+      techRackEl.appendChild(chip);
+    });
+    renderTechDropdown();
+
+    const sopRack = document.getElementById("sopRack");
+    if (heldSops.length && phase === "PLAY") {
+      sopRack.style.display = "flex";
+      sopRack.innerHTML = "";
+      heldSops.forEach((s, idx) => {
+        const el = document.createElement("div");
+        el.className = "sop-chip";
+        el.innerHTML = `<span><strong style="color:#93c5fd;">${s.name}</strong></span> <button type="button" class="btn-gold" style="padding:3px 8px;font-size:0.72rem;">Use</button>`;
+        el.querySelector("button").onclick = () => applySopCard(idx);
+        sopRack.appendChild(el);
+      });
+    } else {
+      sopRack.style.display = "none";
+    }
+
+    document.getElementById("playSection").style.display = phase === "PLAY" ? "block" : "none";
+    document.getElementById("shopOverlay").style.display = phase === "SHOP" ? "block" : "none";
+    document.getElementById("gameOverOverlay").style.display = phase === "GAME_OVER" ? "block" : "none";
+
+    const sel = hand.filter((c) => c.selected);
+    const prev = computeBasePreview(sel);
+    document.getElementById("handName").textContent = sel.length ? `${prev.h.name} (${prev.scoringCards.length} scoring card${prev.scoringCards.length === 1 ? "" : "s"})` : "Select 1–5 Material Cards";
+    document.getElementById("liveChips").textContent = prev.profit;
+    document.getElementById("liveMult").textContent = prev.mult;
+
+    if (phase === "PLAY") {
+      const area = document.getElementById("handArea");
+      area.innerHTML = "";
+      hand.forEach((c, idx) => {
+        const debuffed = isDebuffed(c);
+        const enhClass = c.enhancement ? ` enh-${c.enhancement}` : "";
+        const enhLabel = c.enhancement ? `<div class="enh-badge">${c.enhancement}</div>` : "";
+        const el = document.createElement("div");
+        el.className = "mat-card" + (c.selected ? " selected" : "") + (debuffed ? " debuffed" : enhClass);
+        el.draggable = !isAnimating;
+        el.innerHTML = `<div>${c.rankLabel} ${c.enhancement === "WILD" ? "🌈" : c.suit.icon}</div><div style="text-align:center;font-size:1.5rem;">${c.enhancement === "WILD" ? "🌈" : c.suit.icon}</div>${enhLabel}<div style="font-size:0.75rem;text-align:center;">${debuffed ? "DEBUFF (0C)" : "+" + c.rankChips + "C"}</div><div class="reorder-btns"><button type="button" class="reorder-btn" data-dir="-1" ${idx === 0 ? "disabled" : ""} title="Move Left">◀</button><button type="button" class="reorder-btn" data-dir="1" ${idx === hand.length - 1 ? "disabled" : ""} title="Move Right">▶</button></div>`;
+        el.querySelectorAll(".reorder-btn").forEach((btn) => {
+          btn.onclick = (e) => {
+            e.stopPropagation();
+            if (isAnimating) return;
+            const dir = Number(btn.dataset.dir);
+            const target = idx + dir;
+            if (target < 0 || target >= hand.length) return;
+            const [moved] = hand.splice(idx, 1);
+            hand.splice(target, 0, moved);
+            render();
+          };
+        });
+        el.ondragstart = (e) => {
+          if (isAnimating) { e.preventDefault(); return; }
+          e.dataTransfer.setData("text/plain", `hand:${idx}`);
+          el.classList.add("dragging");
+        };
+        el.ondragend = () => el.classList.remove("dragging");
+        el.ondragover = (e) => { e.preventDefault(); el.classList.add("drag-over"); };
+        el.ondragleave = () => el.classList.remove("drag-over");
+        el.ondrop = (e) => {
+          e.preventDefault();
+          el.classList.remove("drag-over");
+          if (isAnimating) return;
+          const data = e.dataTransfer.getData("text/plain") || "";
+          if (!data.startsWith("hand:")) return;
+          const fromIdx = Number(data.slice(5));
+          if (Number.isNaN(fromIdx) || fromIdx === idx) return;
+          const [moved] = hand.splice(fromIdx, 1);
+          hand.splice(idx, 0, moved);
+          render();
+        };
+        el.onclick = () => {
+          if (isAnimating) return;
+          if (!c.selected && hand.filter((x) => x.selected).length >= 5) return;
+          c.selected = !c.selected;
+          render();
+        };
+        area.appendChild(el);
+      });
+      document.getElementById("btnDiscard").disabled = isAnimating || discardsLeft <= 0 || Boolean(activeBoss?.mechanic?.noDiscardsAllowed);
+      document.getElementById("btnPlayHand").disabled = isAnimating || !sel.length;
+    }
+
+    if (phase === "SHOP") {
+      renderShopGrid("shopTechGrid", shopState.techs, "TECH MODULE");
+      renderShopGrid("shopSopGrid", shopState.sops, "SOP CARD");
+      renderShopGrid("shopPackGrid", shopState.packs, "BOOSTER PACK");
+      renderShopGrid("shopVoucherGrid", shopState.vouchers, "VOUCHER");
+      document.getElementById("btnReroll").disabled = budget < rerollCost;
+    }
+
+    if (phase === "GAME_OVER") {
+      document.getElementById("gameOverSummary").textContent =
+        `Reached Round ${round} with ${score} / ${quota} score.`;
+    }
+  }
+
+  // =========================================================================
+  // SECTION 12: EVENT HANDLERS & INITIALIZATION
+  // Wires buttons, dropdown changes, live scoring animation, and run reset.
+  // =========================================================================
+  document.getElementById("techSelect").onchange = () => {
+    const idx = Number(document.getElementById("techSelect").value) || 0;
+    const chosen = activeTechs[idx];
+    document.getElementById("techAbilityDetail").textContent = chosen ? chosen.description : "";
+  };
+
+  document.getElementById("btnSortGrade").onclick = () => { hand = sortByGradeDesc(hand); render(); };
+  document.getElementById("btnSortMaterial").onclick = () => { hand = sortByMaterial(hand); render(); };
+
+  document.getElementById("btnPlayHand").onclick = async () => {
+    if (phase !== "PLAY" || isAnimating) return;
+    const sel = hand.filter((c) => c.selected);
+    if (!sel.length || handsLeft <= 0) return;
+    if (activeBoss?.mechanic?.forceFiveCards && sel.length !== 5) return;
+
+    isAnimating = true;
+    const { steps, total } = buildLiveScoreSteps(sel);
+    const liveLog = document.getElementById("liveLog");
+    const stepsEl = document.getElementById("liveLogSteps");
+    const animChips = document.getElementById("animChips");
+    const animMult = document.getElementById("animMult");
+    const animResultLabel = document.getElementById("animResultLabel");
+
+    liveLog.style.display = "block";
+    stepsEl.innerHTML = "";
+    animResultLabel.textContent = "";
+    document.getElementById("btnPlayHand").disabled = true;
+    document.getElementById("btnDiscard").disabled = true;
+
+    for (const s of steps) {
+      if (s.techIdx >= 0) pulseTechCard(s.techIdx);
+      animChips.textContent = Math.round(s.profit);
+      animMult.textContent = Number(s.mult.toFixed(2));
+      const row = document.createElement("div");
+      row.className = "live-step";
+      row.textContent = `${s.label}  →  (${Math.round(s.profit)} × ${Number(s.mult.toFixed(2))})`;
+      stepsEl.appendChild(row);
+      stepsEl.scrollTop = stepsEl.scrollHeight;
+      await new Promise((r) => setTimeout(r, 260));
+    }
+
+    animResultLabel.textContent = `= +${total} Score`;
+    score += total;
+    handsLeft -= 1;
+    hand = hand.filter((c) => !c.selected);
+    isAnimating = false;
+
+    await new Promise((r) => setTimeout(r, 350));
+
+    if (score >= quota) {
+      openShop();
+      return;
+    }
+    if (handsLeft <= 0) {
+      phase = "GAME_OVER";
+      autoLogRunRecord({
+        outcome: "LOST",
+        ante: typeof ante !== "undefined" ? ante : round,
+        blind: (typeof activeBoss !== "undefined" && activeBoss && activeBoss.name) ? activeBoss.name : `Round ${round}`,
+        score: score,
+        profit: typeof budget !== "undefined" ? budget : 0,
+        handsPlayed: typeof handsPlayedTotal !== "undefined" ? handsPlayedTotal : 0,
+        notes: ""
+      });
+      render();
+      return;
+    }
+    drawTo(8);
+    render();
+  };
+
+  document.getElementById("btnDiscard").onclick = () => {
+    if (phase !== "PLAY" || isAnimating || discardsLeft <= 0 || activeBoss?.mechanic?.noDiscardsAllowed) return;
+    const sel = hand.filter((c) => c.selected);
+    if (!sel.length) return;
+    discardsLeft -= 1;
+    hand = hand.filter((c) => !c.selected);
+    drawTo(8);
+    render();
+  };
+
+  document.getElementById("btnReroll").onclick = () => {
+    if (budget < rerollCost) return;
+    budget -= rerollCost;
+    rerollCost += 1;
+    rollShopOffers();
+    render();
+  };
+
+  document.getElementById("btnNextRound").onclick = () => startRound(round + 1);
+  document.getElementById("btnRetry").onclick = () => {
+    budget = 4;
+    activeTechs = DB_TECHS.slice(0, 1);
+    ownedTechCodes = new Set(activeTechs.map((t) => t.code));
+    heldSops = [];
+    ownedVouchers = [];
+    createMasterDeck();
+    startRound(1);
+  };
+
+  createMasterDeck();
+  startRound(1);
+
+async function autoLogRunRecord(payload) {
+  try {
+    if (window.__industrialoRunLogged) return;
+    window.__industrialoRunLogged = true;
+    await fetch("/api/runs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...payload, source: "AUTO" }),
+      keepalive: true
+    });
+  } catch (_) {}
+}
+
+</script>
+<%- include('partials/footer') %>

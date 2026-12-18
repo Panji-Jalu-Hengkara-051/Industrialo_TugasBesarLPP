@@ -1,0 +1,15 @@
+{
+  "name": "industrialo-node-v10",
+  "version": "10.0.0",
+  "description": "Industrialo: Production Optimization Card Game built with Node.js, Express, EJS, and Sequelize",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "ejs": "^3.1.10",
+    "express": "^4.21.1",
+    "sequelize": "^6.37.5",
+    "sqlite3": "^5.1.7"
+  }
+}

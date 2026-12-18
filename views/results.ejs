@@ -1,0 +1,100 @@
+<%- include('partials/header') %>
+<% const runList = Array.isArray(runs) ? runs : []; %>
+
+<div class="card-panel">
+  <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
+    <div>
+      <h2 style="margin:0 0 4px;">Run History (<%= runList.length %>)</h2>
+      <p style="margin:0; color:var(--muted);">Automated shift records (wins &amp; losses) plus your custom logs and post-run notes. Static cards: <%= typeof totalCards === 'number' ? totalCards : 0 %></p>
+    </div>
+    <a href="/"><button type="button" class="btn-gold">← Main Menu</button></a>
+  </div>
+</div>
+
+<div class="card-panel">
+  <h3 style="margin-top:0;">Add Custom Log</h3>
+  <form action="/results" method="POST">
+    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px;">
+      <div>
+        <label>Outcome</label>
+        <select name="outcome">
+          <option value="LOST">LOST</option>
+          <option value="WON">WON</option>
+          <option value="NOTE">NOTE</option>
+        </select>
+      </div>
+      <div>
+        <label>Ante</label>
+        <input name="ante" type="number" value="1" min="1" />
+      </div>
+      <div>
+        <label>Blind</label>
+        <input name="blind" type="text" value="Manual Entry" />
+      </div>
+      <div>
+        <label>Score</label>
+        <input name="score" type="number" value="0" />
+      </div>
+      <div>
+        <label>Profit</label>
+        <input name="profit" type="number" value="0" />
+      </div>
+      <div>
+        <label>Hands Played</label>
+        <input name="handsPlayed" type="number" value="0" />
+      </div>
+    </div>
+    <label>Notes / Reflection</label>
+    <input name="notes" type="text" placeholder="Write what went wrong or what to try next..." />
+    <button type="submit" class="btn-green">Add Custom Log</button>
+  </form>
+</div>
+
+<div class="card-panel">
+  <% if (runList.length === 0) { %>
+    <p style="margin:0; color:var(--muted);">No runs recorded yet. Finish or lose a shift on the floor to auto-log it, or add a custom log above.</p>
+  <% } else { %>
+    <table>
+      <thead>
+        <tr>
+          <th>When</th>
+          <th>Source</th>
+          <th>Outcome</th>
+          <th>Ante</th>
+          <th>Blind</th>
+          <th>Score</th>
+          <th>Profit</th>
+          <th>Hands</th>
+          <th>Notes (Edit &amp; Save)</th>
+          <th>Delete</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% runList.forEach((r) => { %>
+          <tr>
+            <td style="white-space:nowrap;"><%= r.finishedAt ? new Date(r.finishedAt).toLocaleString() : '-' %></td>
+            <td><code><%= r.source || (r.isManual ? 'MANUAL' : 'AUTO') %></code></td>
+            <td><strong><%= r.outcome || 'ENDED' %></strong></td>
+            <td><%= r.ante ?? 1 %></td>
+            <td><%= r.blind || '-' %></td>
+            <td><%= r.score ?? 0 %></td>
+            <td><%= r.profit ?? 0 %></td>
+            <td><%= r.handsPlayed ?? 0 %></td>
+            <td style="min-width:240px;">
+              <form action="/results/<%= r.id %>/notes" method="POST" style="display:flex; gap:6px; align-items:center; margin:0;">
+                <input name="notes" type="text" value="<%= r.notes || '' %>" placeholder="Add note..." style="margin:0; flex:1;" />
+                <button type="submit" class="btn-gold" style="padding:6px 10px;">Save</button>
+              </form>
+            </td>
+            <td style="white-space:nowrap;">
+              <form action="/results/<%= r.id %>/delete" method="POST" style="display:inline; margin:0;">
+                <button type="submit" style="background:#7f1d1d;">Delete</button>
+              </form>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  <% } %>
+</div>
+<%- include('partials/footer') %>
